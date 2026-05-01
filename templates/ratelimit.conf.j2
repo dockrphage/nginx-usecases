@@ -1,0 +1,19 @@
+server {
+    listen 80;
+    server_name ratelimit.demo;
+
+    root /var/www/mysite;
+    index index.html;
+
+    location /login {
+        limit_req zone=login burst=3 nodelay;
+        limit_req_status 429;
+
+        add_header Content-Type text/plain;
+        try_files /login.txt =200;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

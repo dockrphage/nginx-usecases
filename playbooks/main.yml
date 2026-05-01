@@ -1,0 +1,95 @@
+---
+- name: Install and Configure NGINX
+  hosts: all
+  become: yes
+  vars:
+    sites:
+      - name: mysite
+        server_name: mysite.local
+        root: /var/www/mysite
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head><title>My First NGINX Site</title></head>
+          <body>
+            <h1>Hello from NGINX!</h1>
+            <p>This is my first static website.</p>
+            <p>Server IP: 192.168.56.10</p>
+          </body>
+          </html>
+      
+      - name: secondsite
+        server_name: secondsite.local
+        root: /var/www/secondsite
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head><title>Second Virtual Host</title></head>
+          <body>
+            <h1>Welcome to Site 2!</h1>
+            <p>This demonstrates virtual hosting with NGINX.</p>
+          </body>
+          </html>
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install NGINX
+      apt:
+        name: nginx
+        state: present
+
+    - name: Ensure NGINX is running
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Create website directories
+      file:
+        path: "{{ item.root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+      loop: "{{ sites }}"
+
+    - name: Deploy index.html files
+      copy:
+        content: "{{ item.content }}"
+        dest: "{{ item.root }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      loop: "{{ sites }}"
+
+    - name: Configure NGINX sites
+      template:
+        src: "../templates/site.conf.j2"
+        dest: "/etc/nginx/sites-available/{{ item.name }}"
+        mode: '0644'
+      loop: "{{ sites }}"
+      notify: reload nginx
+
+    - name: Enable sites
+      file:
+        src: "/etc/nginx/sites-available/{{ item.name }}"
+        dest: "/etc/nginx/sites-enabled/{{ item.name }}"
+        state: link
+      loop: "{{ sites }}"
+      notify: reload nginx
+
+    - name: Remove default site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: reload nginx
+
+  handlers:
+    - name: reload nginx
+      systemd:
+        name: nginx
+        state: reloaded

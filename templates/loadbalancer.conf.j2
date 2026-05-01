@@ -1,0 +1,16 @@
+upstream backend_group {
+{% for backend in backends %}
+    server 127.0.0.1:{{ backend.port }};
+{% endfor %}
+}
+
+server {
+    listen 80;
+    server_name lb.demo;
+    
+    location / {
+        proxy_pass http://backend_group;
+        proxy_set_header Host $host;
+        add_header X-Backend $upstream_addr always;
+    }
+}
